@@ -21,7 +21,7 @@ def list_clinics():
 @clinics_bp.route("/api/clinics", methods=["POST"])
 @login_required
 def create_clinic():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     name = data.get("name", "").strip()
     color = data.get("color", "#38bdf8").strip()
     if not name:
@@ -41,7 +41,7 @@ def create_clinic():
 @clinics_bp.route("/api/clinics/<int:clinic_id>", methods=["PUT"])
 @login_required
 def update_clinic(clinic_id):
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     name = data.get("name", "").strip()
     color = data.get("color", "").strip()
     if not name:

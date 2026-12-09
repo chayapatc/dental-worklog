@@ -63,7 +63,7 @@
 </main>
 
 <script>
-let lineUserId = null;
+let accessToken = null;
 let lineDisplayName = null;
 
 async function init() {
@@ -76,14 +76,20 @@ async function init() {
     }
 
     const profile = await liff.getProfile();
-    lineUserId = profile.userId;
     lineDisplayName = profile.displayName;
 
-    // Try auto-login — check if this LINE ID is already bound
+    // The server verifies this token with LINE, so the identity comes from
+    // LINE rather than from anything this page claims.
+    accessToken = liff.getAccessToken();
+    if (!accessToken) {
+      throw new Error("No LINE access token");
+    }
+
+    // Try auto-login — is this LINE account already bound?
     const loginRes = await fetch("/api/line/liff-login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ line_user_id: lineUserId }),
+      body: JSON.stringify({ access_token: accessToken }),
     });
 
     if (loginRes.ok) {
@@ -120,10 +126,7 @@ document.getElementById("bind-btn").addEventListener("click", async () => {
     const res = await fetch("/api/line/initiate-bind", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        line_user_id: lineUserId,
-        line_display_name: lineDisplayName,
-      }),
+      body: JSON.stringify({ access_token: accessToken }),
     });
 
     const data = await res.json();

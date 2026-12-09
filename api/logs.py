@@ -56,7 +56,7 @@ def list_logs():
 @logs_bp.route("/api/logs", methods=["POST"])
 @login_required
 def create_log():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     clinic_id = data.get("clinic_id")
     date = data.get("date")
     hours = data.get("hours")
@@ -101,7 +101,7 @@ def create_log():
 @login_required
 def update_log(log_id):
     """Update an existing work log entry."""
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     uid = current_user_id()
     db = get_db()
 

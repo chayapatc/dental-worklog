@@ -17,7 +17,11 @@ def line_webhook():
     body = request.get_data()
     signature = request.headers.get("X-Line-Signature", "")
 
-    if LINE_CHANNEL_SECRET and not _line_verify_signature(body, signature):
+    # Fail closed: an unsigned webhook is only acceptable if we have no secret
+    # to verify with, and in that case the endpoint must not process events.
+    if not LINE_CHANNEL_SECRET:
+        return "Webhook not configured", 503
+    if not _line_verify_signature(body, signature):
         return "Invalid signature", 403
 
     try:

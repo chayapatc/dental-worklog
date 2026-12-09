@@ -1,6 +1,7 @@
 """Auth routes and helpers — login_required, OAuth, sessions."""
 
 from functools import wraps
+from urllib.parse import urlsplit
 from flask import Blueprint, session, redirect, request, url_for, render_template, jsonify
 from authlib.integrations.flask_client import OAuth
 from db import get_db
@@ -41,6 +42,23 @@ def current_user_id():
     return session.get("user_id")
 
 
+def safe_next(target):
+    """Only allow same-site paths as an OAuth return target.
+
+    Accepts "/" or "/path?q=1"; rejects absolute URLs, protocol-relative
+    "//evil.com" and backslash tricks, so ?next= cannot bounce users off-site
+    after login.
+    """
+    if not target or not isinstance(target, str):
+        return "/"
+    if not target.startswith("/") or target.startswith("//") or "\\" in target:
+        return "/"
+    parts = urlsplit(target)
+    if parts.scheme or parts.netloc:
+        return "/"
+    return target
+
+
 @auth_bp.route("/api/me")
 def api_me():
     """Return current user info or null."""
@@ -57,8 +75,7 @@ def auth_login():
     if not google.client_id:
         return "Google OAuth not configured — set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET", 500
     redirect_uri = url_for("auth.auth_callback", _external=True)
-    next_page = request.args.get("next", "/")
-    session["oauth_next"] = next_page
+    session["oauth_next"] = safe_next(request.args.get("next", "/"))
     return google.authorize_redirect(redirect_uri)
 
 
@@ -92,8 +109,7 @@ def auth_callback():
 
     session["user_id"] = user_id
     session["google_token"] = token.get("access_token")
-    next_page = session.pop("oauth_next", "/")
-    return redirect(next_page)
+    return redirect(safe_next(session.pop("oauth_next", "/")))
 
 
 @auth_bp.route("/auth/logout")

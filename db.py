@@ -63,7 +63,7 @@ def init_db():
             if "user_id" not in cols_clinics:
                 db.execute("INSERT OR IGNORE INTO users (google_id, email, name) VALUES ('legacy','','Legacy User')")
                 legacy_id = db.execute("SELECT id FROM users WHERE google_id='legacy'").fetchone()[0]
-                db.execute(f"ALTER TABLE clinics ADD COLUMN user_id INTEGER DEFAULT {legacy_id}")
+                db.execute(f"ALTER TABLE clinics ADD COLUMN user_id INTEGER DEFAULT {int(legacy_id)}")
                 db.execute("UPDATE clinics SET user_id=? WHERE user_id IS NULL", (legacy_id,))
             if "user_id" not in cols_logs:
                 db.execute("ALTER TABLE work_logs ADD COLUMN user_id INTEGER DEFAULT 0")

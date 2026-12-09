@@ -1,5 +1,8 @@
 """LINE LIFF binding routes."""
 
+import secrets
+
+import requests
 from datetime import datetime, timezone, timedelta
 from flask import Blueprint, request, jsonify, session, render_template
 from db import get_db
@@ -11,6 +14,30 @@ from config import LINE_LIFF_ID, LINE_OA_BASIC_ID, APP_URL
 LIFF_ID = LINE_LIFF_ID  # alias for template compatibility
 
 line_bind_bp = Blueprint("line_bind", __name__)
+
+# A LINE user id is an identity claim, so it is never accepted from the client.
+# The LIFF page sends the access token it was issued; we resolve the identity
+# from LINE itself. Without this, anyone who learns a bound user id could POST
+# it here and be handed that user's session.
+LINE_PROFILE_URL = "https://api.line.me/v2/profile"
+
+
+def _line_profile_from_token(access_token: str):
+    """Return {userId, displayName} for a LIFF access token, or None."""
+    if not access_token:
+        return None
+    try:
+        resp = requests.get(
+            LINE_PROFILE_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=5,
+        )
+    except requests.RequestException:
+        return None
+    if resp.status_code != 200:
+        return None
+    data = resp.json() or {}
+    return data if data.get("userId") else None
 
 # ── LINE Binding (LIFF token flow + Google auth) ─────────────────────────
 
@@ -30,10 +57,11 @@ def liff_login():
     Body: {"line_user_id": "Uxxx"}
     Returns: {"logged_in": true, "user": {...}} or {"logged_in": false}
     """
-    data = request.get_json(force=True)
-    line_user_id = data.get("line_user_id", "").strip()
-    if not line_user_id:
-        return jsonify({"error": "Missing line_user_id"}), 400
+    data = request.get_json(silent=True) or {}
+    profile = _line_profile_from_token((data.get("access_token") or "").strip())
+    if not profile:
+        return jsonify({"error": "Could not verify your LINE account"}), 401
+    line_user_id = profile["userId"]
 
     db = get_db()
     row = db.execute(
@@ -67,14 +95,14 @@ def initiate_bind():
     Body: {"line_user_id": "Uxxx", "line_display_name": "Name"}
     Returns: {"token": "uuid", "url": "https://app/line/confirm-bind?token=uuid"}
     """
-    data = request.get_json(force=True)
-    line_user_id = data.get("line_user_id", "").strip()
-    line_display_name = data.get("line_display_name", "").strip()
-    if not line_user_id:
-        return jsonify({"error": "Missing line_user_id"}), 400
+    data = request.get_json(silent=True) or {}
+    profile = _line_profile_from_token((data.get("access_token") or "").strip())
+    if not profile:
+        return jsonify({"error": "Could not verify your LINE account"}), 401
+    line_user_id = profile["userId"]
+    line_display_name = (profile.get("displayName") or "")[:64]
 
-    import uuid
-    token = uuid.uuid4().hex
+    token = secrets.token_urlsafe(32)
     expires = (datetime.now(timezone.utc) + timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
 
     db = get_db()
@@ -96,8 +124,8 @@ def confirm_bind():
     """Confirm LINE binding — called from system browser after Google auth.
     Body: {"token": "uuid"}
     """
-    data = request.get_json(force=True)
-    token = data.get("token", "").strip()
+    data = request.get_json(silent=True) or {}
+    token = (data.get("token") or "").strip()
     if not token:
         return jsonify({"error": "Missing token"}), 400
 
