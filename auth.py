@@ -23,7 +23,12 @@ def init_oauth(app):
         client_id=GOOGLE_CLIENT_ID,
         client_secret=GOOGLE_CLIENT_SECRET,
         server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
-        client_kwargs={"scope": "openid email profile https://www.googleapis.com/auth/calendar.readonly"},
+        client_kwargs={
+            "scope": "openid email profile https://www.googleapis.com/auth/calendar.readonly",
+            # PKCE binds the authorization code to this client's verifier, so an
+            # intercepted code cannot be redeemed elsewhere.
+            "code_challenge_method": "S256",
+        },
     )
     return google
 

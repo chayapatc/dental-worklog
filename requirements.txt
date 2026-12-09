@@ -1,12 +1,19 @@
 flask>=3.0
-authlib>=1.3
-# Security floors — earlier versions carry known CVEs:
+# Security floors — earlier versions carry published advisories.
+#   authlib <1.9.1    PYSEC-2026-4354/4355/4356/4358/4360, CVE-2026-96760 (JWS
+#                     signature bypass), CVE-2026-116672
+#   werkzeug <3.1.9   PYSEC-2026-4312
+#   joserfc <1.7.6    CVE-2026-119283, CVE-2026-119284 (authlib's JWT backend)
 #   requests <2.32.4  CVE-2024-47081 (netrc credential leak on redirect), CVE-2024-35195
-#   urllib3 <1.26.19  CVE-2023-43804 / CVE-2023-45803 / CVE-2024-37891
+#   urllib3 <2.8.0    PYSEC-2026-4175/4176/4177,
+#                     CVE-2023-43804 / CVE-2023-45803 / CVE-2024-37891
 #   idna <3.7         CVE-2024-3651 (DoS via crafted input)
-#   certifi <2024.7.4 stale CA bundle (removed e-Tugra root)
+#   certifi <2026.10  PYSEC-2026-4320, plus the earlier e-Tugra root removal
+authlib>=1.9.1
+werkzeug>=3.1.9
+joserfc>=1.7.6
 requests>=2.32.4
-urllib3>=1.26.19
+urllib3>=2.8.0
 idna>=3.7
-certifi>=2024.7.4
+certifi>=2026.10.18
 python-dotenv>=1.0
